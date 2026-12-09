@@ -293,17 +293,19 @@ def load_weather(
     return _resample_weather(raw_df, res)
 
 def load_ev(
-    resolution: str | float = "15min",
+    resolution: str | float | int = "15min",
     cache_dir: Path | str = CACHE_DIR
 ) -> pd.DataFrame:
     res = normalize_resolution(resolution)
     cdir = Path(cache_dir)
 
-    exact_cache = cdir / f"ev_{res}.parquet"
-    if exact_cache.exists():
-        return None
+    exact_cache = cdir / f"ev_15min.parquet"
+    if not exact_cache.exists():
+        raise FileNotFoundError()
 
     df = pd.read_parquet(exact_cache)
+    if not isinstance(df.index, pd.DatetimeIndex):
+        df.index = pd.to_datetime(df.index)
     if res == "15min":
         return df
 
