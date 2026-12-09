@@ -1,37 +1,13 @@
-from src.CommunityData import *
-from src.config import EXCEL_DATASET_PATH
+from src.CommunityData import CommunityData
+from src.config import CACHE_DIR, DEFAULT_SIMULATION_DAY
 
-community = CommunityData(EXCEL_DATASET_PATH)
+if __name__ == "__main__":
+    community = CommunityData(CACHE_DIR, day=DEFAULT_SIMULATION_DAY)
 
-print(community.get_data(1))
+    print(community.get_data(1))
+    print(community.get_data("00:00 - 00:15"))
+    print("H1 consumption at 00:00-00:15 (kW):", community.get_data("00:00 - 00:15").loc["H1", "consumption"])
 
-#               consumption  solar_production  ev_consumption
-# household_id
-# 1                1.556923               0.0             0.0
-# 2                0.326013               0.0             0.0
-# 3                0.164274               0.0             0.0
-# 4                0.414113               0.0             0.0
-# 5                1.794511               0.0             0.0
-# ...                   ...               ...             ...
-# 246              0.169195               0.0             0.0
-# 247              0.403638               0.0             0.0
-# 248              0.506335               0.0             0.0
-# 249              0.181176               0.0             0.0
-# 250              0.142578               0.0             0.0
-#
-# [250 rows x 3 columns]
-
-print(community.get_data("00:00 - 00:15"))
-
-# Same output
-
-print(community.get_data("00:00 - 00:15").loc["1", "consumption"])
-
-# 1.556922571
-
-battery_specs = community.get_battery_specs()
-print(f"Total households with batteries: {len(battery_specs)} / 250")
-print("Household 1 Battery Spec:", battery_specs.get("1"))
-
-# Total households with batteries: 150 / 250
-# Household 1 Battery Spec: {'model_id': 8, 'capacity': 6.4, 'max_charge': 2.0, 'max_discharge': 2.0, 'efficiency': 0.95, 'initial_charge': 3.2, 'final_charge': 3.2}
+    battery_specs = community.get_battery_specs()
+    print(f"Total households with batteries: {len(battery_specs)} / {len(community.household_ids)}")
+    print("Household H1 Battery Spec:", battery_specs.get("H1"))
