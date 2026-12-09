@@ -11,7 +11,11 @@ def _time_axis(num_steps: int, time_step_hours: float) -> list[datetime]:
 
 
 def plot_community(community_df: pd.DataFrame, time_step_hours: float = 0.25) -> plt.Figure:
-    times = _time_axis(len(community_df), time_step_hours)
+    times = (
+        pd.to_datetime(community_df["timestamp"]).tolist()
+        if "timestamp" in community_df.columns
+        else _time_axis(len(community_df), time_step_hours)
+    )
     dt = time_step_hours
 
     fig, axes = plt.subplots(4, 1, figsize=(12, 10), sharex=True)
@@ -50,7 +54,10 @@ def plot_households(
     household_ids: list[str],
     time_step_hours: float = 0.25,
 ) -> plt.Figure:
-    times = _time_axis(household_df["time_step"].nunique(), time_step_hours)
+    if "timestamp" in household_df.columns:
+        times = sorted(pd.to_datetime(household_df["timestamp"]).unique())
+    else:
+        times = _time_axis(household_df["time_step"].nunique(), time_step_hours)
     dt = time_step_hours
     n = len(household_ids)
 

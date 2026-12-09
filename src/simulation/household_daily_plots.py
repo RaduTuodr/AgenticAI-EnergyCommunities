@@ -1,15 +1,17 @@
+from pathlib import Path
 import matplotlib.pyplot as plt
 
 from src.CommunityData import CommunityData
-from src.config import EXCEL_DATASET_PATH
+from src.config import CACHE_DIR, DEFAULT_SIMULATION_DAY
+from src.plots.plot_day import plot_community, plot_households
 from src.simulation.core.controller import RuleBasedController
 from src.simulation.main import run_simulation
-from src.plots.plot_day import plot_community, plot_households
 
-HOUSEHOLDS_TO_PLOT = ["1", "2", "3"]
+HOUSEHOLDS_TO_PLOT = ["H1", "H4", "H6"]
 TIME_STEP = 0.25
+OUTPUT_DIR = Path(__file__).resolve().parents[1] / "plots" / "plots"
 
-community_data = CommunityData(EXCEL_DATASET_PATH)
+community_data = CommunityData(CACHE_DIR, day=DEFAULT_SIMULATION_DAY)
 controller = RuleBasedController()
 
 community_df, household_df = run_simulation(
@@ -21,10 +23,12 @@ community_df, household_df = run_simulation(
     track_households=True,
 )
 
-plot_community(community_df, time_step_hours=TIME_STEP)
-plt.savefig("../plots/plots/community_day.png", dpi=150)
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-plot_households(household_df, HOUSEHOLDS_TO_PLOT, time_step_hours=TIME_STEP)
-plt.savefig("../plots/plots/households_day.png", dpi=150)
+fig_comm = plot_community(community_df, time_step_hours=TIME_STEP)
+fig_comm.savefig(OUTPUT_DIR / "community_day.png", dpi=150)
 
-plt.show()
+fig_hh = plot_households(household_df, HOUSEHOLDS_TO_PLOT, time_step_hours=TIME_STEP)
+fig_hh.savefig(OUTPUT_DIR / "households_day.png", dpi=150)
+
+plt.close("all")
