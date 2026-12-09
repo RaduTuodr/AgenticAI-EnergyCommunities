@@ -7,6 +7,7 @@ DATA_DIR = BASE_DIR / "data"
 INDEX_PATH = DATA_DIR / "index.json"
 CACHE_DIR = DATA_DIR / "cache"
 CATALOG_PATH = BASE_DIR / "data_catalog.md"
+EV_CACHE_PATH = CACHE_DIR / "ev_15min.parquet"
 
 STORENET_DIR = Path(
     os.environ.get("STORENET_DIR", str(BASE_DIR.parent / "storenet"))
@@ -29,6 +30,21 @@ STORENET_BATTERY_SPECS = {
     "final_charge": 5.0,
     "min_soc_kwh": 10.0 * STORENET_MIN_SOC_PCT,
     "max_soc_kwh": 10.0 * STORENET_MAX_SOC_PCT,
+}
+
+EV_SPECS = {
+    "H1":  {"charger_kw": 7.4, "battery_kwh": 60.0, "daily_kwh_mean": 11.0, "daily_kwh_std": 3.5},
+    "H2":  {"charger_kw": 7.4, "battery_kwh": 62.0, "daily_kwh_mean": 11.5, "daily_kwh_std": 3.5},
+    "H3":  {"charger_kw": 3.7, "battery_kwh": 50.0, "daily_kwh_mean": 9.0,  "daily_kwh_std": 3.0},
+    "H6":  {"charger_kw": 7.4, "battery_kwh": 75.0, "daily_kwh_mean": 14.0, "daily_kwh_std": 4.5},
+    "H7":  {"charger_kw": 7.4, "battery_kwh": 64.0, "daily_kwh_mean": 12.0, "daily_kwh_std": 4.0},
+    "H8":  {"charger_kw": 3.7, "battery_kwh": 52.0, "daily_kwh_mean": 10.5, "daily_kwh_std": 3.2},
+    "H9":  {"charger_kw": 3.7, "battery_kwh": 54.0, "daily_kwh_mean": 9.5,  "daily_kwh_std": 3.0},
+    "H10": {"charger_kw": 7.4, "battery_kwh": 70.0, "daily_kwh_mean": 13.5, "daily_kwh_std": 4.2},
+    "H11": {"charger_kw": 7.4, "battery_kwh": 68.0, "daily_kwh_mean": 13.0, "daily_kwh_std": 4.0},
+    "H15": {"charger_kw": 3.7, "battery_kwh": 48.0, "daily_kwh_mean": 8.5,  "daily_kwh_std": 2.5},
+    "H18": {"charger_kw": 7.4, "battery_kwh": 77.0, "daily_kwh_mean": 15.0, "daily_kwh_std": 4.5},
+    "H19": {"charger_kw": 3.7, "battery_kwh": 58.0, "daily_kwh_mean": 10.0, "daily_kwh_std": 3.2},
 }
 
 # Irish residential Day/Night tariff defaults (EUR/kWh), since StoreNet has no price data.
