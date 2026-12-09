@@ -18,7 +18,7 @@ from src.config import (
     INDEX_PATH,
     STORENET_BATTERY_SPECS,
 )
-from src.data_access import (
+from src.data_access.data_access import (
     load_house,
     load_weather,
     normalize_house_id,

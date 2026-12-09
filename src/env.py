@@ -18,7 +18,7 @@ from src.config import (
     INDEX_PATH,
     STORENET_BATTERY_SPECS,
 )
-from src.data_access import normalize_resolution, resolution_to_hours
+from src.data_access.data_access import normalize_resolution, resolution_to_hours
 from src.model.Battery import Battery
 
 ActionValue = float | tuple[float, float]

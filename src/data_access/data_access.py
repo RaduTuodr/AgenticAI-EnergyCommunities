@@ -8,7 +8,7 @@ from typing import Literal
 
 import pandas as pd
 
-from src.build_index import build_index
+from src.data_access.build_index import build_index
 from src.config import CACHE_DIR, HOUSE_IDS, INDEX_PATH, STORENET_DIR
 
 Kind = Literal["W", "Wh"]
@@ -292,6 +292,22 @@ def load_weather(
     raw_df, _ = load_raw_weather(interpolate=interpolate, index_path=index_path)
     return _resample_weather(raw_df, res)
 
+def load_ev(
+    resolution: str | float = "15min",
+    cache_dir: Path | str = CACHE_DIR
+) -> pd.DataFrame:
+    res = normalize_resolution(resolution)
+    cdir = Path(cache_dir)
+
+    exact_cache = cdir / f"ev_{res}.parquet"
+    if exact_cache.exists():
+        return None
+
+    df = pd.read_parquet(exact_cache)
+    if res == "15min":
+        return df
+
+    return df.resample(res).mean()
 
 def load_all_houses(
     kind: str = "W",
