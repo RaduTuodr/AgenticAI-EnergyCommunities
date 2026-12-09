@@ -29,13 +29,22 @@ class Battery:
     current_charge: float = 0.0
     initial_charge: float = 0.0
     final_charge: float = 0.0
+    min_soc_kwh: float = 0.0
+    max_soc_kwh: float | None = None
 
     last_energy_absorbed: float = 0.0
     last_energy_delivered: float = 0.0
 
     def __post_init__(self) -> None:
+        if self.max_soc_kwh is None:
+            self.max_soc_kwh = self.capacity
+        if not (0.0 <= self.min_soc_kwh <= self.max_soc_kwh <= self.capacity):
+            raise ValueError(
+                f"Invalid SoC bounds [{self.min_soc_kwh}, {self.max_soc_kwh}] for capacity {self.capacity}"
+            )
         if self.current_charge == 0.0 and self.initial_charge > 0.0:
             self.current_charge = self.initial_charge
+        self.current_charge = min(max(self.current_charge, self.min_soc_kwh), self.max_soc_kwh)
 
     @property
     def soc(self) -> float:
@@ -45,13 +54,14 @@ class Battery:
 
     @property
     def available_capacity(self) -> float:
-        """Remaining capacity that can be stored (in kWh)."""
-        return max(0.0, self.capacity - self.current_charge)
+        """Remaining capacity that can be stored up to max_soc_kwh (in kWh)."""
+        upper = self.capacity if self.max_soc_kwh is None else self.max_soc_kwh
+        return max(0.0, upper - self.current_charge)
 
     @property
     def available_energy(self) -> float:
-        """Energy currently available to discharge (in kWh)."""
-        return max(0.0, self.current_charge)
+        """Energy currently available to discharge down to min_soc_kwh (in kWh)."""
+        return max(0.0, self.current_charge - self.min_soc_kwh)
 
     def charge(self, power_kw: float, duration_hours: float = 0.25) -> float:
         """Charge the battery with the given power for a time interval."""
@@ -95,7 +105,8 @@ class Battery:
 
     def reset(self) -> None:
         """Reset the battery charge back to its initial charge state."""
-        self.current_charge = self.initial_charge
+        upper = self.capacity if self.max_soc_kwh is None else self.max_soc_kwh
+        self.current_charge = min(max(self.initial_charge, self.min_soc_kwh), upper)
 
     @classmethod
     def from_dict(cls, model_id: int, data: dict[str, Any]) -> Battery:
@@ -103,6 +114,8 @@ class Battery:
         cap = float(data.get("capacity_kwh", data.get("capacity", 0.0)))
         init_charge = float(data.get("initial_charge_kwh", data.get("initial_charge", cap / 2.0)))
         final_charge = float(data.get("final_charge_kwh", data.get("final_charge", cap / 2.0)))
+        min_soc = float(data.get("min_soc_kwh", 0.0))
+        max_soc = float(data.get("max_soc_kwh", cap))
 
         return cls(
             model_id=int(model_id),
@@ -114,4 +127,6 @@ class Battery:
             current_charge=init_charge,
             initial_charge=init_charge,
             final_charge=final_charge,
+            min_soc_kwh=min_soc,
+            max_soc_kwh=max_soc,
         )

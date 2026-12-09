@@ -98,7 +98,9 @@ def check_energy_balance(table: pd.DataFrame, tolerance: float = 1e-4) -> bool:
 
 
 if __name__ == "__main__":
-    community = CommunityData(CACHE_DIR, day=DEFAULT_SIMULATION_DAY)
+    # community = CommunityData(CACHE_DIR, day=DEFAULT_SIMULATION_DAY)
+    # community = CommunityData(CACHE_DIR, day=None, start="2020-01-01 01:00", end="2020-12-11 23:45")
+    community = CommunityData(CACHE_DIR, day=None, start="2020-07-01 01:00", end="2020-08-01 23:45")
     controller = RuleBasedController()
 
     table_nobat = run_simulation(community, controller, use_batteries=False, allow_sharing=False)
@@ -113,5 +115,4 @@ if __name__ == "__main__":
     check_energy_balance(table_shared)
     res_shared = compute_results(table_shared)
 
-    print(f"StoreNet Baseline ({DEFAULT_SIMULATION_DAY}, 20 households)")
     table_print([("No Batteries", res_nobat), ("Individual BESS", res_ind), ("BESS + Sharing", res_shared)])

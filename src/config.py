@@ -14,7 +14,10 @@ STORENET_DIR = Path(
 
 HOUSE_IDS = [f"H{i}" for i in range(1, 21)]
 
-# StoreNet household battery specifications (Sonnen 3.3 kW / 10 kWh)
+STORENET_MIN_SOC_PCT = 0.1
+STORENET_MAX_SOC_PCT = 0.9
+
+# StoreNet household battery specifications (Sonnen 3.3 kW / 10 kWh, 10-90% usable SoC)
 STORENET_BATTERY_SPECS = {
     "model_id": 1,
     "name": "SonnenBatterie (StoreNet)",
@@ -24,8 +27,8 @@ STORENET_BATTERY_SPECS = {
     "efficiency": 0.95,
     "initial_charge": 5.0,
     "final_charge": 5.0,
-    "min_soc_kwh": 0.0,
-    "max_soc_kwh": 10.0,
+    "min_soc_kwh": 10.0 * STORENET_MIN_SOC_PCT,
+    "max_soc_kwh": 10.0 * STORENET_MAX_SOC_PCT,
 }
 
 # Irish residential Day/Night tariff defaults (EUR/kWh), since StoreNet has no price data.

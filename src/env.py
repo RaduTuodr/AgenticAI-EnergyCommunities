@@ -119,6 +119,8 @@ class StoreNetEnv:
         self.batteries = {}
         for hid, spec in specs.items():
             bat = Battery.from_dict(spec["model_id"], spec)
+            bat.min_soc_kwh = self.min_soc_kwh
+            bat.max_soc_kwh = self.max_soc_kwh
             if isinstance(initial_soc_kwh, dict) and hid in initial_soc_kwh:
                 init_val = float(initial_soc_kwh[hid])
             elif isinstance(initial_soc_kwh, (int, float)):
