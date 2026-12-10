@@ -41,7 +41,7 @@ class CentralizedBatteryEnv(gym.Env[np.ndarray, np.ndarray]):
         )
 
         self.terminal_soc_eur_per_kwh = float(terminal_soc_eur_per_kwh)
-        self.initial_soc_eur_per_kwh: dict[str, float] = {}
+        self.initial_soc_kwh: dict[str, float] = {}
 
     def reset(
             self,
@@ -49,13 +49,13 @@ class CentralizedBatteryEnv(gym.Env[np.ndarray, np.ndarray]):
             seed: int | None = None,
             options: dict[str, Any] | None = None,
     ) -> tuple[np.ndarray, dict[str, Any]]:
-        self.np_random.choice(self.episode_days)
+        super().reset(seed=seed)
         options = options or {}
         day = options.get("day")
         if day is None and self.episode_days:
             day = str(self.np_random.choice(self.episode_days))
         observation = self.store_net_env.reset(day=day)
-        self.initial_soc = {
+        self.initial_soc_kwh = {
             hid: battery.current_charge for hid, battery in self.store_net_env.batteries.items()
         }
         return self._encode_observation(observation), {"day": day}
@@ -79,7 +79,7 @@ class CentralizedBatteryEnv(gym.Env[np.ndarray, np.ndarray]):
         terminal_adjustment = 0.0
         if terminated:
             final_soc_change_kwh = sum(
-                self.store_net_env.batteries[hid].current_charge - self.initial_soc[hid]
+                self.store_net_env.batteries[hid].current_charge - self.initial_soc_kwh[hid]
                 for hid in self.household_ids
             )
             terminal_adjustment = (

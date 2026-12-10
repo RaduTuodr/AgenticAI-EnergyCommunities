@@ -18,6 +18,7 @@ def _date_range(start: str, end: str) -> list[str]:
 
 def _evaluate(model: PPO, env: CentralizedBatteryEnv) -> dict[str, float]:
     observation, _ = env.reset(options={"day": None})
+    initial_soc_kwh = sum(env.initial_soc_kwh.values())
     total_reward = 0.0
     records: list[dict] = []
     terminated = False
@@ -28,17 +29,18 @@ def _evaluate(model: PPO, env: CentralizedBatteryEnv) -> dict[str, float]:
         records.append(info["community_record"])
 
     results = pd.DataFrame(records)
-    total_solar = float(results["solar_kwh"].sum())
+    final_soc_kwh = sum(
+        battery.current_charge for battery in env.store_net_env.batteries.values()
+    )
     return {
         "total_reward_eur": total_reward,
         "net_cost_eur": float(results["cost_eur"].sum() - results["revenue_eur"].sum()),
         "grid_bought_kwh": float(results["grid_bought_kwh"].sum()),
         "grid_sold_kwh": float(results["grid_sold_kwh"].sum()),
-        "self_consumption_pct": (
-            100.0 * float(results["solar_kwh"].sum() - results["grid_sold_kwh"].sum()) / total_solar
-            if total_solar > 0.0
-            else 0.0
-        ),
+        "initial_soc_kwh": initial_soc_kwh,
+        "final_soc_kwh": final_soc_kwh,
+        "soc_change_kwh": final_soc_kwh - initial_soc_kwh,
+        "terminal_adjustment_eur": float(info.get("terminal_soc_adjustment_eur", 0.0)),
     }
 
 
@@ -59,7 +61,7 @@ def main() -> None:
     train_env = CentralizedBatteryEnv(
         store_net_env=StoreNetEnv(resolution=args.resolution, cache_dir=args.cache_dir),
         episode_days=_date_range(args.train_start, args.train_end),
-        terminal_soc=args.terminal_soc_value,
+        terminal_soc_eur_per_kwh=args.terminal_soc_value,
     )
 
     model = PPO("MlpPolicy", train_env, seed=args.seed, verbose=1, n_steps=2048, batch_size=64)
@@ -71,7 +73,7 @@ def main() -> None:
     eval_env = CentralizedBatteryEnv(
         store_net_env=StoreNetEnv(resolution=args.resolution, cache_dir=args.cache_dir),
         episode_days=[args.eval_start],
-        terminal_soc=args.terminal_soc_value,
+        terminal_soc_eur_per_kwh=args.terminal_soc_value,
     )
 
     metrics = _evaluate(model, eval_env)
