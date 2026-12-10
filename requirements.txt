@@ -3,3 +3,5 @@ numpy
 pandas
 pyarrow
 pytest
+gymnasium>=1.0,<2.0
+stable-baselines3>=2.6,<3.0
