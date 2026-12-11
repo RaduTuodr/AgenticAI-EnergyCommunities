@@ -8,8 +8,12 @@ import numpy as np
 import pandas as pd
 from gymnasium import spaces
 
-from src.config import STORENET_BATTERY_SPECS
+from src.config import (
+    DEFAULT_TERMINAL_SOC_VALUE_EUR_PER_KWH,
+    STORENET_BATTERY_SPECS,
+)
 from src.env import StoreNetEnv
+from src.simulation.core.controller import RuleBasedController
 
 
 class CentralizedBatteryEnv(gym.Env[np.ndarray, np.ndarray]):
@@ -19,7 +23,7 @@ class CentralizedBatteryEnv(gym.Env[np.ndarray, np.ndarray]):
             *,
             store_net_env: StoreNetEnv | None = None,
             episode_days: Sequence[str] | None = None,
-            terminal_soc_eur_per_kwh: float = 0.0,
+            terminal_soc_eur_per_kwh: float = DEFAULT_TERMINAL_SOC_VALUE_EUR_PER_KWH,
             **store_net_kwargs
     ) -> None:
         super().__init__()
@@ -141,7 +145,7 @@ class PerHouseholdBatteryEnv(CentralizedBatteryEnv):
             *,
             store_net_env: StoreNetEnv | None = None,
             episode_days: Sequence[str] | None = None,
-            terminal_soc_eur_per_kwh: float = 0.0,
+            terminal_soc_eur_per_kwh: float = DEFAULT_TERMINAL_SOC_VALUE_EUR_PER_KWH,
             **store_net_kwargs
     ) -> None:
         super().__init__(
@@ -170,3 +174,64 @@ class PerHouseholdBatteryEnv(CentralizedBatteryEnv):
             for hid, action_value in zip(self.household_ids, action_vector, strict=True)
         }
         return self._step_with_actions(actions)
+
+
+class ContinuousPerHouseholdBatteryEnv(CentralizedBatteryEnv):
+    """Single policy that learns continuous power adjustments to the rule controller."""
+
+    def __init__(
+            self,
+            *,
+            store_net_env: StoreNetEnv | None = None,
+            episode_days: Sequence[str] | None = None,
+            terminal_soc_eur_per_kwh: float = DEFAULT_TERMINAL_SOC_VALUE_EUR_PER_KWH,
+            **store_net_kwargs
+    ) -> None:
+        self.current_observation: dict[str, Any] | None = None
+        super().__init__(
+            store_net_env=store_net_env,
+            episode_days=episode_days,
+            terminal_soc_eur_per_kwh=terminal_soc_eur_per_kwh,
+            **store_net_kwargs,
+        )
+        self.action_space = spaces.Box(
+            low=-1.0,
+            high=1.0,
+            shape=(len(self.household_ids),),
+            dtype=np.float32,
+        )
+
+    def _encode_observation(self, observation: dict[str, Any]) -> np.ndarray:
+        self.current_observation = observation
+        return super()._encode_observation(observation)
+
+    def step(
+            self,
+            action: np.ndarray,
+    ) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
+        action_vector = np.asarray(action, dtype=np.float32)
+        if not self.action_space.contains(action_vector):
+            raise ValueError(f"Action array {action!r} not in action space")
+        if self.current_observation is None:
+            raise RuntimeError("Call reset() before step()")
+
+        max_charge = float(STORENET_BATTERY_SPECS["max_charge"])
+        max_discharge = float(STORENET_BATTERY_SPECS["max_discharge"])
+        houses = self.current_observation["houses"].reindex(self.household_ids)
+        actions = {
+            hid: float(np.clip(
+                self._rule_power(houses.loc[hid]) + float(action_value) * max_charge,
+                -max_discharge,
+                max_charge,
+            ))
+            for hid, action_value in zip(self.household_ids, action_vector, strict=True)
+        }
+        return self._step_with_actions(actions)
+
+    @staticmethod
+    def _rule_power(house: pd.Series) -> float:
+        charge, discharge = RuleBasedController.decide(
+            float(house["solar_production"]),
+            float(house["consumption"]) + float(house["ev_consumption"]),
+        )
+        return charge - discharge

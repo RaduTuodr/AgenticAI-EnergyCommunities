@@ -1,4 +1,4 @@
-"""Compare shared-action PPO, per-household PPO, and the rule controller."""
+"""Compare shared-action PPO, discrete per-house PPO, continuous PPO, and rules."""
 
 from __future__ import annotations
 
@@ -9,9 +9,13 @@ from typing import Any
 import pandas as pd
 from stable_baselines3 import PPO
 
-from src.config import CACHE_DIR
+from src.config import CACHE_DIR, DEFAULT_TERMINAL_SOC_VALUE_EUR_PER_KWH
 from src.env import StoreNetEnv
-from src.rl.env import CentralizedBatteryEnv, PerHouseholdBatteryEnv
+from src.rl.env import (
+    CentralizedBatteryEnv,
+    ContinuousPerHouseholdBatteryEnv,
+    PerHouseholdBatteryEnv,
+)
 from src.simulation.core.controller import RuleBasedController
 
 
@@ -58,7 +62,11 @@ def _summarize_episode(
 
 def _run_rl_episode(
     model: PPO,
-    env: CentralizedBatteryEnv | PerHouseholdBatteryEnv,
+    env: (
+        CentralizedBatteryEnv
+        | PerHouseholdBatteryEnv
+        | ContinuousPerHouseholdBatteryEnv
+    ),
     day: str,
     seed: int,
     terminal_soc_value_eur_per_kwh: float,
@@ -123,11 +131,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shared-model", type=Path, default=Path("models/ppo_100k"))
     parser.add_argument("--per-house-model", type=Path, default=Path("models/ppo_per_house"))
+    parser.add_argument("--continuous-model", type=Path, default=Path("models/ppo_per_house_continuous"))
     parser.add_argument("--eval-start", default="2020-10-01")
-    parser.add_argument("--eval-end", default="2020-10-07")
+    parser.add_argument("--eval-end", default="2020-12-10")
     parser.add_argument("--resolution", default="15min")
     parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--terminal-soc-value", type=float, default=0.0)
+    parser.add_argument("--terminal-soc-value", type=float, default=DEFAULT_TERMINAL_SOC_VALUE_EUR_PER_KWH)
     parser.add_argument("--results-path", type=Path, default=Path("reports/rl_comparison.csv"))
     parser.add_argument("--cache-dir", type=Path, default=CACHE_DIR)
     args = parser.parse_args()
@@ -148,13 +157,21 @@ def main() -> None:
         episode_days=day_strings,
         terminal_soc_eur_per_kwh=args.terminal_soc_value,
     )
+
     per_house_env = PerHouseholdBatteryEnv(
+        store_net_env=core_env,
+        episode_days=day_strings,
+        terminal_soc_eur_per_kwh=args.terminal_soc_value,
+    )
+
+    continuous_per_house_env = ContinuousPerHouseholdBatteryEnv(
         store_net_env=core_env,
         episode_days=day_strings,
         terminal_soc_eur_per_kwh=args.terminal_soc_value,
     )
     shared_model = PPO.load(args.shared_model, device="cpu")
     per_house_model = PPO.load(args.per_house_model, device="cpu")
+    continuous_model = PPO.load(args.continuous_model, device="cpu")
 
     rows: list[dict[str, float | str]] = []
     for day in day_strings:
@@ -181,6 +198,16 @@ def main() -> None:
                 "per_house_ppo",
             )
         )
+        rows.append(
+            _run_rl_episode(
+                continuous_model,
+                continuous_per_house_env,
+                day,
+                args.seed,
+                args.terminal_soc_value,
+                "continuous_per_house_ppo",
+            )
+        )
 
     results = pd.DataFrame(rows)
     args.results_path.parent.mkdir(parents=True, exist_ok=True)
@@ -199,7 +226,7 @@ def main() -> None:
     paired_costs = results.pivot(
         index="day", columns="controller", values="inventory_adjusted_cost_eur"
     )
-    for controller_name in ("shared_ppo", "per_house_ppo"):
+    for controller_name in ("shared_ppo", "per_house_ppo", "continuous_per_house_ppo"):
         savings = paired_costs["rule_based"] - paired_costs[controller_name]
         print(
             f"{controller_name} mean adjusted-cost saving vs rule-based: "

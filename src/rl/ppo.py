@@ -5,7 +5,7 @@ import pandas as pd
 from stable_baselines3 import PPO
 
 from src.env import StoreNetEnv
-from src.config import CACHE_DIR
+from src.config import CACHE_DIR, DEFAULT_TERMINAL_SOC_VALUE_EUR_PER_KWH
 from src.rl.env import CentralizedBatteryEnv
 
 
@@ -52,9 +52,13 @@ def main() -> None:
     parser.add_argument("--train-end", default="2020-09-30")
     parser.add_argument("--eval-start", default="2020-10-15")
     parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--terminal-soc-value", type=float, default=0.0)
-    parser.add_argument("--model-path", type=Path, default=Path("models/centralized_ppo"))
-    parser.add_argument("--results-path", type=Path, default=Path("reports/centralized_ppo.csv"))
+    parser.add_argument(
+        "--terminal-soc-value",
+        type=float,
+        default=DEFAULT_TERMINAL_SOC_VALUE_EUR_PER_KWH,
+    )
+    parser.add_argument("--model-path", type=Path, default=Path("models/ppo_100k"))
+    parser.add_argument("--results-path", type=Path, default=Path("reports/ppo_100k.csv"))
     parser.add_argument("--cache-dir", type=Path, default=CACHE_DIR)
     args = parser.parse_args()
 
@@ -64,7 +68,15 @@ def main() -> None:
         terminal_soc_eur_per_kwh=args.terminal_soc_value,
     )
 
-    model = PPO("MlpPolicy", train_env, seed=args.seed, verbose=1, n_steps=2048, batch_size=64)
+    model = PPO(
+        "MlpPolicy",
+        train_env,
+        seed=args.seed,
+        verbose=1,
+        n_steps=2048,
+        batch_size=64,
+        gamma=1.0,
+    )
 
     model.learn(total_timesteps=args.timesteps)
     args.model_path.parent.mkdir(parents=True, exist_ok=True)
